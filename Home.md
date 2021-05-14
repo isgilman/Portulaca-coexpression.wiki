@@ -1,4 +1,3 @@
-## Background
 The two main sources of information we are using to investigate _Portulaca_'s C4+CAM system are 1) the _P. amilis_ genome and 2) transcripts from a CAM induction experiment. These data will be used separately to understand the genomic context of genes and patterns of transcript abundance, but the genome and transcripts will also pass information to each other to produce gene models and a reference transcriptome. In this wiki I'll mostly stick to 
  1. creating reference transcriptomes
  2. differential transcript abundance analyses (which I'll often refer to as 'differential expression')

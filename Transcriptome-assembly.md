@@ -1,5 +1,5 @@
 # 0. Setting up
-I'll be continuing with the [`super_funannotate`](https://github.com/isgilman/finalproject/wiki/Genome-annotation-with-FUNannotate#a21-conda-environment-super_funannotate) conda environment that I used during genome annotation and set up a new directory in `scratch`.
+I'll be continuing with the [`super_funannotate`](https://github.com/isgilman/finalproject/wiki/Genome-annotation-with-FUNannotate#a21-conda-environment-super_funannotate) conda environment that I used during genome annotation, but note that I change environments often. You can always see what environment I'm using by looking at my command line prefix, for example, below I change from the `base` to `super_funannotate` environment.
 
 ```bash
 (base) [isg4@c19n09 scratch60]$ conda activate super_funannotate
@@ -127,4 +127,101 @@ singularity exec -e trinityrnaseq.v2.11.0.simg Trinity --max_memory 500G --seqTy
 /home/isg4/scratch60/drought-diff-exp/quality_control/PRINSEQ/P-oleracea-F_001_186_007/P-oleracea-F_001_186_007.G_2.fastq,/home/isg4/scratch60/drought-diff-exp/quality_control/PRINSEQ/P-oleracea-F_005_138_055/P-oleracea-F_005_138_055.G_2.fastq,...
 ```
 
-## 2.2 Transcriptome quality assessment
+## 2.2 Redundancy reduction
+I used [CD-HIT](http://weizhongli-lab.org/lab-wiki/doku.php?id=cd-hit-user-guide) to cluster contigs with 98\% similarity or greater.
+
+```bash
+(phylo) [isg4@p02r09n20 P-oleracea-F-no-filter]$ mkdir CD-HIT/
+(phylo) [isg4@p02r09n20 P-oleracea-F-no-filter]$ cd CD-HIT/
+(phylo) [isg4@p02r09n20 CD-HIT]$ cd-hit-est -o Trinity.cluster98 -c 0.98 -i ../trinity/Trinity.fasta -p 1 -d 0 -b 3 -T 0
+```
+This reduced the number of transcripts from 444,307 to 413,658. So not a huge reduction.
+```bash
+################################
+Total trinity 'genes':  230086
+Total trinity transcripts:      413658
+Percent GC: 40.58
+
+########################################
+Stats based on ALL transcript contigs:
+########################################
+
+        Contig N10: 3757
+        Contig N20: 2817
+        Contig N30: 2251
+        Contig N40: 1820
+        Contig N50: 1446
+
+        Median contig length: 520
+        Average contig: 882.41
+        Total assembled bases: 365016900
+
+
+#####################################################
+## Stats based on ONLY LONGEST ISOFORM per 'GENE':
+#####################################################
+
+        Contig N10: 3507
+        Contig N20: 2521
+        Contig N30: 1883
+        Contig N40: 1385
+        Contig N50: 1019
+
+        Median contig length: 394
+        Average contig: 684.43
+        Total assembled bases: 157478620
+```
+So we removed isoforms almost exclusively using CD-HIT, as the the number of "genes" barely changed. The length statistics slightly decreased, meaning that we removed some longer transcripts.
+
+## 2.3 Transcriptome quality assessment
+The [Trinity quality assessment page](https://github.com/trinityrnaseq/trinityrnaseq/wiki/Transcriptome-Assembly-Quality-Assessment) has a great list of quality control suggestions, some of which I show below, and I already presented some of the Trinity length statistics, above.
+
+### 2.3.1 Assessing read content
+I assessed the number of reads mapping to the transcriptome using kallisto and following the steps outlined [here](https://github.com/trinityrnaseq/trinityrnaseq/wiki/RNA-Seq-Read-Representation-by-Trinity-Assembly).
+
+``bash
+(funannotate) [isg4@p02r09n20 drought-diff-exp]$ cd Kallisto/
+(funannotate) [isg4@p02r09n20 drought-diff-exp]$ mkdir -p P-oleracea/no-filter-cluster98
+```
+
+In a batch file I ran the kallisto index command
+```bash
+kallisto index -i P-oleracea-F-no-filter-cluster98-transcript.idx ~/scratch60/drought-diff-exp/de-novo-assembly/P-oleracea-F-no-filter/CD-HIT/Trinity.cluster98.fasta
+```
+
+and then read quantification in an array job
+
+```bash
+#!/bin/bash
+#SBATCH --job-name=kallisto-array
+#SBATCH --time=6:00:00
+#SBATCH -c 20
+#SBATCH -p general
+#SBATCH --mem=24G
+#SBATCH --array=1-44
+#SBATCH --ntasks-per-node=1
+#SBATCH --mail-type=ALL
+#SBATCH --mail-user=ian.gilman@yale.edu
+#SBATCH --output=%x-%A-%a.out
+#SBATCH --error=%x-%A-%a.err
+
+sleep $((SLURM_ARRAY_TASK_ID*60))
+
+SAMPLES=(
+P-oleracea-F_001_186_007
+P-oleracea-F_005_138_055
+...
+P-oleracea-F_142_127_066
+)
+
+SAMPLE=${SAMPLES[$SLURM_ARRAY_TASK_ID-1]}
+dt=$(date '+%d/%m/%Y %H:%M:%S')
+echo [$dt] "Begin $SAMPLE"
+
+kallisto quant -i P-oleracea-F-no-filter-cluster98-transcript.idx -o $SAMPLE -b 100 --threads 20 /home/isg4/scratch60/drought-diff-exp/quality_control/PRINSEQ/${SAMPLE}/${SAMPLE}.G_1.fastq /home/isg4/scratch60/drought-diff-exp/quality_control/PRINSEQ/${SAMPLE}/${SAMPLE}.G_2.fastq
+
+dt=$(date '+%d/%m/%Y %H:%M:%S')
+echo [$dt] "Finished $SAMPLE"
+```
+
+Checking the resulting `json` files, 63.7+/-2.4% of reads mapped back to the transcriptome per sample. This isn't horrible but it isn't great either. Ideally we would have been around 80% or better. 

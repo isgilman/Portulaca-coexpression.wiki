@@ -227,6 +227,7 @@ echo [$dt] "Finished $SAMPLE"
 Checking the resulting `json` files, 63.7+/-2.4% of reads mapped back to the transcriptome per sample. This isn't horrible but it isn't great either. Ideally we would have been around 80% or better. 
 
 ### 2.3.2 Contig ExN50
+Again, I followed the Trinity suggestions for [calculating Nx and ExN50 stats](https://github.com/trinityrnaseq/trinityrnaseq/wiki/Transcriptome-Contig-Nx-and-ExN50-stats).
 ```bash
 (base) [isg4@p02r09n20 quality_assessment]$ mkdir expr-matrices
 (base) [isg4@p02r09n20 quality_assessment]$ cd expr-matrices/

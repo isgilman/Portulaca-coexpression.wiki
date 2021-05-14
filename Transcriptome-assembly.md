@@ -7,7 +7,7 @@ I'll be continuing with the [`super_funannotate`](https://github.com/isgilman/fi
 (super_funannotate) [isg4@c19n09 scratch60]$ cd drought-diff-exp
 ```
 
-I've already downloaded all of sequence data from the Yale Center for Genome Analysis serves into our shared storage space, so I'll make a working copy of those directories in a working `data` directory here.
+I'd already downloaded all of sequence data from the Yale Center for Genome Analysis servers into our shared storage space, but I made a working copy of those directories in a working `data` directory.
 
 ```bash
 (super_funannotate) [isg4@c19n09 scratch60]$ mkdir data
@@ -16,25 +16,25 @@ I've already downloaded all of sequence data from the Yale Center for Genome Ana
 ```
 
 # 1. Quality control and read trimming
-The first things I'll do with the raw reads are to look at a few quality metrics with [FastQC](https://www.bioinformatics.babraham.ac.uk/projects/fastqc/) and do read filtering and trimming with [PRINSEQ](http://prinseq.sourceforge.net/manual.html#STANDALONE). I tried using the popular Trimmomatic but found it wasn't removing PolyA/T tails properly (more below).
+The first thing I did with the raw reads was look at a few quality metrics with [FastQC](https://www.bioinformatics.babraham.ac.uk/projects/fastqc/) and filtered and trimmed reads with [PRINSEQ](http://prinseq.sourceforge.net/manual.html#STANDALONE). I tried using Trimmomatic but found it wasn't removing PolyA/T tails properly (more below).
 
 ## 1.1 Quality control with FastQC
-FastQC is a fairly standard QC program that analyses metrics like per base/sequence quality, GC content, N content, sequence length distribution, duplication levels, ad adapter content. It nicely summarizes these in `html` files with visuals to discern between low, moderate, and high quality data.
+FastQC analyses metrics like per base/sequence quality, GC content, N content, sequence length distribution, duplication levels, and adapter content. It nicely summarizes these in `html` files with visuals to discern between low, moderate, and high quality data.
 
 ```bash
 (super_funannotate) [isg4@c14n03 drought-diff-exp]$ mkdir -p quality_control/FastQC
 (super_funannotate) [isg4@c14n03 drought-diff-exp]$ cd quality_control/
 ```
 
-Then, in an array-format batch file, I ran my FastQC command:
+Then, in an array-formatted batch file, I ran my FastQC command:
 ```bash
 fastqc -t 12 --outdir ./FastQC/ ../data/*/*.fastq.gz
 ```
 
-I found that my forward (`_R1_`) reads frequently have poly-A as an over-represented sequence.
+I found that my forward (`_R1_`) reads frequently had poly-A as an over-represented sequence.
 
-## 1.2 QC and trimming with PRINSEQ
-First, to try a test case, I'll work with one of the _P. oleracea_ files. Note that PRINSEQ cannot take zipped files as input, so I'll decompress them first.
+## 1.2 Quality control and trimming with PRINSEQ
+Here's an example of a PRINSEQ run on one of the _P. oleracea_ files. Note that PRINSEQ cannot take zipped files as input, so I decompressed them first.
 
 ```bash
 (super_funannotate) [isg4@c14n09 drought-diff-exp]$ makdir -p quality_control/PRINSEQ/P-oleracea-F_001_186_007
@@ -50,4 +50,81 @@ Here is an explanation the flags:
 - `trim_qual_left`/`right` 20 : trim tails with Phred < 20
 - `ns_max_p` 1 : filter out sequences with 1\% or more `N`s
 
-This run ended up removing about 250,000 reads (~1\%) from this library because they were singletons, had low quality scores, or were too short after trimming. PRINSEQ did a good job removing the poly-A/T tails that were found in ~34,000 reads. The remaining libraries were processed with the following batch file, which unzips `.fastq.gz` file, runs PRINSEQ, and then produces the related graphs based on the output
+This run ended up removing about 250,000 reads (~1\%) from this library because they were singletons, had low quality scores, or were too short after trimming. PRINSEQ did a good job removing the poly-A/T tails (found in ~34,000 reads). The remaining libraries were processed with the following batch file, which unzipped `.fastq.gz` files, ran PRINSEQ, and then produced the related graphs based on the output
+
+```bash
+#!/bin/bash
+#SBATCH --job-name=prinseq
+#SBATCH --time=12:00:00
+#SBATCH -c 5
+#SBATCH -p general
+#SBATCH --mem=24G
+#SBATCH --array=1-92
+#SBATCH --ntasks-per-node=1
+#SBATCH --mail-type=ALL
+#SBATCH --output=prinseq-%A-%a.out
+#SBATCH --error=prinseq-%A-%a.err
+
+module load PRINSEQ
+
+sleep $((SLURM_ARRAY_TASK_ID*60))
+
+SAMPLES=(
+P-oleracea-F_005_138_055
+P-oleracea-F_011_161_032
+P-oleracea-F_013_137_056
+...
+)
+
+SAMPLE=${SAMPLES[$SLURM_ARRAY_TASK_ID-1]}
+dt=$(date '+%d/%m/%Y %H:%M:%S')
+echo [$dt] "Begin $SAMPLE"
+
+mkdir -p ./quality_control/PRINSEQ/${SAMPLE}
+cd ./quality_control/PRINSEQ/${SAMPLE}
+
+dt=$(date '+%d/%m/%Y %H:%M:%S')
+echo [$dt] "Unzipping"
+
+for f in ~/scratch60/drought-diff-exp/data/${SAMPLE}/*.gz
+        do STEM=$(basename "${f}" .gz)
+	echo $STEM
+        gunzip -c "${f}" > ~/scratch60/drought-diff-exp/quality_control/PRINSEQ/${SAMPLE}/"${STEM}"
+done
+
+cd ~/scratch60/drought-diff-exp/quality_control/PRINSEQ/${SAMPLE}
+
+dt=$(date '+%d/%m/%Y %H:%M:%S')
+echo [$dt] "Begin PRINSEQ"
+
+prinseq-lite.pl -verbose -fastq *_R1_001.fastq -fastq2 *_R2_001.fastq -out_good ${SAMPLE}.G -out_bad null -log ${SAMPLE}.log -graph_data ${SAMPLE}.gd -out_format 3 -min_qual_mean 25 -trim_tail_left 12 -trim_tail_right 12 -trim_qual_left 20 -trim_qual_right 20 -ns_max_p 1
+
+dt=$(date '+%d/%m/%Y %H:%M:%S')
+echo [$dt] "Finished PRINSEQ"
+
+for g in ./*.gd
+        do STEM2=$(basename "${g}" .gd)
+        dt=$(date '+%d/%m/%Y %H:%M:%S')
+	echo [$dt] "Begin graphing $STEM2"
+	prinseq-graphs.pl -log -html_all -png_all -i ${STEM2}.gd -o ${STEM2}.gd
+done
+
+dt=$(date '+%d/%m/%Y %H:%M:%S')
+echo [$dt] "Finished graphing"
+```
+
+# 2. Transcriptome assembly
+The _P. amilis_ transcriptome assembly took place during the annotation of the _P. amilis_ genome (see [funannotate `train`](https://github.com/isgilman/Portulaca-amilis-genome/wiki/Genome-annotation-with-FUNannotate#5-training-gene-predictors) section), but ultimately the _P. amilis_ reads were mapped to the genome, and the transcriptome was primarily being used for annotation purposes. For _P. oleracea_, I assembled a _de novo_ transcriptome using `trinity`. I began by creating concatenated read files of all of the _P. oleracea_ samples. This was probably overkill and we could've probably just skimmed ~10M reads off the top of each file (instead of all ~20-25M), but greater read counts translates into greater k-mer counts, and in turn to an increased ability to call rare isoforms.
+
+## 2.1 Trinity _de novo_ assembly
+I tried a few iterations of Trinity assemblies but ultimately ended up with a pretty vanilla methodology. I initially tried filtering rRNA using SortMeRNA, which removed ~5-15% of reads per sample, but resulted in an assembly with log contig sizes and terrible BUSCOs scores. I also tried (for posterity) running a _P. amilis_ genome-guided run of Trinity, but that yielded even smaller contigs and still worse BUSCO scores. In the end I went with a simple assembly of the reads output from PRINSEQ.
+
+I gave each set of reads to Trinity in line, and ran the latest version (2.11.0) in a singularity container within a batch file.
+```bash
+singularity exec -e trinityrnaseq.v2.11.0.simg Trinity --max_memory 500G --seqType fq --output ./P-oleracea-F-no-filter/trinity --CPU 20 --trimmomatic --left \
+/home/isg4/scratch60/drought-diff-exp/quality_control/PRINSEQ/P-oleracea-F_001_186_007/P-oleracea-F_001_186_007.G_1.fastq,/home/isg4/scratch60/drought-diff-exp/quality_control/PRINSEQ/P-oleracea-F_005_138_055/P-oleracea-F_005_138_055.G_1.fastq,... \
+--right \
+/home/isg4/scratch60/drought-diff-exp/quality_control/PRINSEQ/P-oleracea-F_001_186_007/P-oleracea-F_001_186_007.G_2.fastq,/home/isg4/scratch60/drought-diff-exp/quality_control/PRINSEQ/P-oleracea-F_005_138_055/P-oleracea-F_005_138_055.G_2.fastq,...
+```
+
+## 2.2 Transcriptome quality assessment

@@ -179,7 +179,7 @@ The [Trinity quality assessment page](https://github.com/trinityrnaseq/trinityrn
 ### 2.3.1 Assessing read content
 I assessed the number of reads mapping to the transcriptome using kallisto and following the steps outlined [here](https://github.com/trinityrnaseq/trinityrnaseq/wiki/RNA-Seq-Read-Representation-by-Trinity-Assembly).
 
-``bash
+```bash
 (funannotate) [isg4@p02r09n20 drought-diff-exp]$ cd Kallisto/
 (funannotate) [isg4@p02r09n20 drought-diff-exp]$ mkdir -p P-oleracea/no-filter-cluster98
 ```
@@ -226,17 +226,7 @@ echo [$dt] "Finished $SAMPLE"
 
 Checking the resulting `json` files, 63.7+/-2.4% of reads mapped back to the transcriptome per sample. This isn't horrible but it isn't great either. Ideally we would have been around 80% or better. 
 
-### 2.3.2 Contig ExN50
-Again, I followed the Trinity suggestions for [calculating Nx and ExN50 stats](https://github.com/trinityrnaseq/trinityrnaseq/wiki/Transcriptome-Contig-Nx-and-ExN50-stats).
-```bash
-(base) [isg4@p02r09n20 quality_assessment]$ mkdir expr-matrices
-(base) [isg4@p02r09n20 quality_assessment]$ cd expr-matrices/
-(base) [isg4@p02r09n20 expr-matrices]$ singularity run ../../../trinityrnaseq.v2.11.0.simg
-Singularity> TRINITY_HOME=/usr/local/bin/trinityrnaseq/
-Singularity> $TRINITY_HOME/util/abundance_estimates_to_matrix.pl --est_method kallisto --gene_trans_map ../../trinity/Trinity.fasta.gene_trans_map --name_sample_by_basedir ~/scratch60/drought-diff-exp/Kallisto/Portulaca-oleracea/no-filter-cluster98/P-oleracea-F*/abundance.tsv
-```
-
-### 2.3.3 BUSCO
+### 2.3.2 BUSCO
 I also ran BUSCO v5 through a singularity container for both embryophyta and eukaryota.
 
 ```bash
@@ -244,4 +234,14 @@ I also ran BUSCO v5 through a singularity container for both embryophyta and euk
 (base) [isg4@p02r09n20 BUSCO]$ mkdir P-oleracea-F-no-filter-cluster98
 (base) [isg4@p02r09n20 BUSCO]$ cd P-oleracea-F-no-filter-cluster98/
 (base) [isg4@p02r09n20 P-oleracea-F-no-filter-cluster98]$ singularity exec -e docker://ezlabgva/busco:v5.beta.1_cv1 busco -i ../../CD-HIT/Trinity.cluster98.fasta -o cluster98-embryophyta -m transcriptome -l embryophyta -c 20 --out_path ./embryophyta
+(base) [isg4@p02r09n20 P-oleracea-F-no-filter-cluster98]$ singularity exec -e docker://ezlabgva/busco:v5.beta.1_cv1 busco -i ../../CD-HIT/Trinity.cluster98.fasta -o cluster98-eukaryota -m transcriptome -l eukaryota -c 20 --out_path ./eukaryota
 ```
+
+| | Embryophyta (1,614) | Eukaryota (255) |
+|-|-|-|
+Complete | 1,527 (94.7%) | 252 (98.9%)
+Single copy | 264 (16.4%) | 43 (16.9%)
+Duplicated | 1,263 (78.3%) | 209 (82.0%)
+Fragmented | 52 (3.2%) | 0 (0.0%)
+Missing | 35 (2.1%) | 3 (1.1%)
+

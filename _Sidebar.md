@@ -6,4 +6,4 @@
 
 [3. Gene co-expression network analysis](https://github.com/isgilman/Portulaca-coexpression/wiki/Gene-co-expression-network-analysis)
 
-[4. Regulatory element analysis](https://github.com/isgilman/Portulaca-coexpression/wiki)
+[4. Regulatory element analysis](https://github.com/isgilman/Portulaca-coexpression/wiki/Regulatory-element-analysis)

@@ -329,3 +329,6 @@ so = sleuth_lrt(obj = so, null_model = 'reduced', alt_model = 'full')
 ```
 
 This likelihood ratio test identifies those genes who patterns of expression are better explained when accounting for the treatment (well-watered vs. drought-stressed). 
+
+# 4. Gene co-expression network analysis
+As above, the bulk of this work is in [R and Python notebooks](https://github.com/isgilman/Portulaca-coexpression/blob/master/Notebooks). Specifically, [WGCNA-P-amilis.ipynb](https://github.com/isgilman/Portulaca-coexpression/blob/master/Notebooks/WGCNA-P-amilis.ipynb) and [WGCNA-P-oleracea.ipynb](https://github.com/isgilman/Portulaca-coexpression/blob/master/Notebooks/WGCNA-P-oleracea.ipynb) contain the WGCNA analyses that filter genes and libraries, optimize network parameters, and build networks. [PA-Network-plotting.ipynb](https://github.com/isgilman/Portulaca-coexpression/blob/master/Notebooks/PA-Network-plotting.ipynb) and [PO-network-plotting.ipynb](https://github.com/isgilman/Portulaca-coexpression/blob/master/Notebooks/PO-network-plotting.ipynb) contain the subsequent analyses on the subsetted photosynthetic gene networks.

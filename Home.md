@@ -259,3 +259,73 @@ Single copy | 264 (16.4%) | 43 (16.9%)
 Duplicated | 1,263 (78.3%) | 209 (82.0%)
 Fragmented | 52 (3.2%) | 0 (0.0%)
 Missing | 35 (2.1%) | 3 (1.1%)
+
+# 3. Transcript abundance
+## 3.1 Read quantification
+Read quantification was already done for _P. oleracea_ as part of [2.3 Assessing read content](https://github.com/isgilman/Portulaca-coexpression/wiki/Transcriptome-assembly#231-assessing-read-content). The _P. amilis_ analyses followed the same structure, but the index file came from the `update` step of funannotate.
+
+```bash
+(super_funannotate) [isg4@c15n07 drought-diff-exp]$ mkdir -p Kallisto/Portulaca-amilis
+(super_funannotate) [isg4@c15n07 drought-diff-exp]$ cd Kallisto/Portulaca-amilis
+(super_funannotate) [isg4@c15n07 Portulaca-amilis]$ kallisto index -i ./P-amilis-update-mRNA.index ~/scratch60/Pamilis_funannotate/TRAIN/Portulaca-amilis.v0-FA1.6.0/update_results/Portulaca_amilis.mrna-transcripts.fa > P-amilis-update-mRNA.index.log 2>&1
+```
+Then a similar batch script was used to analyze all _P. amilis_ samples from PRINSEQ.
+
+```bash
+#!/bin/bash
+#SBATCH --job-name=kallisto
+#SBATCH --time=6:00:00
+#SBATCH -c 20
+#SBATCH -p general
+#SBATCH --mem=24G
+#SBATCH --array=1-48
+#SBATCH --ntasks-per-node=1
+#SBATCH --mail-type=ALL
+#SBATCH --mail-user=ian.gilman@yale.edu
+#SBATCH --output=kallisto-%A-%a.out
+#SBATCH --error=kallisto-%A-%a.err
+
+sleep $((SLURM_ARRAY_TASK_ID*60))
+
+SAMPLES=(
+P-amilis_002_174_019
+P-amilis_004_150_043
+...
+P-amilis_096_295_282
+)
+
+SAMPLE=${SAMPLES[$SLURM_ARRAY_TASK_ID-1]}
+dt=$(date '+%d/%m/%Y %H:%M:%S')
+echo [$dt] "Begin $SAMPLE"
+
+kallisto quant -i P-amilis-update-mRNA.index -o $SAMPLE -b 100 --threads 20 --genomebam --gtf ~/scratch60/drought-diff-exp/RSEM/Portulaca-amilis/Portulaca-amilis.gtf ~/scratch60/drought-diff-exp/quality_control/PRINSEQ/${SAMPLE}/${SAMPLE}.G_1.fastq ~/scratch60/drought-diff-exp/quality_control/PRINSEQ/${SAMPLE}/${SAMPLE}.G_2.fastq
+
+dt=$(date '+%d/%m/%Y %H:%M:%S')
+echo [$dt] "Finished $SAMPLE"
+```
+
+## 3.2 Differential abundance analysis with sleuth
+The R notebook with the analyses can be found [here](https://github.com/isgilman/Portulaca-coexpression/blob/master/Notebooks/DGE_sleuth.R), so I'll only briefly describe the major points, and I followed this [vignette](https://pachterlab.github.io/sleuth_walkthroughs/pval_agg/analysis.html) when creating the analyses. Using kallisto + sleuth allows us to account for uncertainty from the very beginning of the analysis (pseuoaligning reads) and better partition biological and technical variance. These methods also maintain the compatibility between transcript- and gene-level counts through the use of a transcript-gene map and _p_-value aggregation. 
+
+First, in order to associate genes with transcripts, I'll grab all of the CDS from the annotation.
+
+```bash
+(super_funannotate) [isg4@c14n08 update_results]$ grep ">" Portulaca_amilis.cds-transcripts.fa > transcript-gene-map.txt
+(super_funannotate) [isg4@c14n08 update_results]$ sed -i -e 's/>//g' transcript-gene-map.txt
+
+## LOCAL MACHINE
+(base) ➜  farnam-drought-diff-exp git:(master) ✗ $ rsync -av isg4@farnam.hpc.yale.edu:/Portulaca-amilis.v0-FA1.6.0/update_results/transcript-gene-map.txt .
+```
+
+From there, the _P. amilis_ and _P. oleracea_ analyses proceeded similarly. The heart of this analysis lies in the comparison between the fits of the full model (`counts ~ time_point + treatment`) and the reduced model (`counts ~ time_point`).
+
+```R
+## Time only
+so = sleuth_fit(obj = so, formula = ~time_point, fit_name = 'reduced')
+## Full model
+so = sleuth_fit(obj = so, formula = ~time_point + treatment, fit_name = 'full')
+## Compare
+so = sleuth_lrt(obj = so, null_model = 'reduced', alt_model = 'full')
+```
+
+This likelihood ratio test identifies those genes who patterns of expression are better explained when accounting for the treatment (well-watered vs. drought-stressed). 

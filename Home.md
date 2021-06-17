@@ -514,6 +514,21 @@ After identifying _de novo_ motifs in the _P. amilis_ genome, the next steps was
 After trying multiple merge strategies, I ended up settling on one that runs iterative [Tomtom](https://meme-suite.org/meme/doc/tomtom.html) runs against an ever growing database of motifs instead of an all-by-all approach. I intended on packaging this up as part of a set of motif-related utility scripts, but that never materialized, so I'll just explain the relevant code chunk below. I first took the JASPAR motifs as the target database and the _de novo_ 3'UTR motifs as the query for a Tomtom run and removed any query motifs that had a significant hit. The ones without hits were added to the existing set of targets, and the process was repeated with the next set of motifs (5'UTRs, introns, and promoter regions).
 
 ```python
+two = Path("../Motif-analysis/Motif-databases/P-amilis-2kbupstream.meme")
+three = Path("../Motif-analysis/Motif-databases/P-amilis-3UTR.meme")
+five = Path("../Motif-analysis/Motif-databases/P-amilis-5UTR.meme")
+intron = Path("../Motif-analysis/Motif-databases/P-amilis-intron.meme")
+
+evalue = 1e-10
+master = Path("../Motif-analysis/Motif-databases/Motif-master-list.meme")
+output = Path("../Motif-analysis/Motif-databases/")
+
+tmp = output / "tmp.meme"
+
+if not output.exists():
+    output.mkdir(parents=True, exist_ok=True)
+    print("Created output directory {}".format(str(output.parent.absolute())))
+
 for i,query in enumerate([three, five, intron, two]):
     if i>0: 
         master = tmp
@@ -552,4 +567,47 @@ tmp.rename(output / "Merged-reduced.meme")
 print("Final merged file contains {} motifs".format(len(merged)))
 ```
 
+The resulting database contained 1,583 motifs, which I sent to the cluster.
 
+## 6.3 Motif enrichment
+To identify motifs that are enriched in my co-expression modules, I used the [AME](https://meme-suite.org/meme//doc/ame-tutorial.html) tool in MEME. 
+
+### 6.3.1 Creating control sequences
+It is important to note that 
+> AME identifies **known user-provided** motifs that are either **relatively** enriched in your sequences compared with control sequences, that are enriched in the first sequences in your input file, or that are enriched in sequences with small values of scores that you can specify with your input sequences 
+
+I did some tests using the MEME web API and found that using the random shuffled sequences instead of control sequences for respective regions resulted in inflated enrichment scores. To create better control sequences for each genomic region, I used [`seqtk`](https://github.com/lh3/seqtk) to randomly sample sequences from the respective genomic features (i.e., 5'UTR, 3'UTR, etc.).
+
+```bash
+(phylo) ➜  Gene-sets git:(master) ✗ $ mkdir Control-sequences
+(phylo) ➜  Gene-sets git:(master) ✗ $ for f in $(find *-modules/*.2kbupstream.fasta -type f | gshuf -n 10); do seqtk sample $f 20 >> Control-sequences/Random-2kupstream.fasta; done
+(phylo) ➜  Gene-sets git:(master) ✗ $ for f in $(find *-modules/*.intron.fasta -type f | gshuf -n 10); do seqtk sample $f 20 >> Control-sequences/Random-intron.fasta; done
+(phylo) ➜  Gene-sets git:(master) ✗ $ for f in $(find *-modules/*.3UTR.fasta -type f | gshuf -n 10); do seqtk sample $f 20 >> Control-sequences/Random-3UTR.fasta; done
+(phylo) ➜  Gene-sets git:(master) ✗ $ for f in $(find *-modules/*.5UTR.fasta -type f | gshuf -n 10); do seqtk sample $f 20 >> Control-sequences/Random-5UTR.fasta; done
+```
+
+In each one of these loops we
+1. Grabbed 10 random matching files: `find *-modules/*.2kbupstream.fasta -type f | gshuf -n 10`
+2. Randomly sampled 20 sequences: `seqtk sample $f 20`
+3. Appended them to our control file: `>> Control-sequences/Random-2kupstream.fasta`
+
+Note that I had to remove some duplicate sequences from the control files. The final tallies were:
+-  `2kbupstream`: 198 sequences
+-  `3'UTR`: 197 sequences
+-  `5'UTR`: 200 sequences
+-  `intron`: 200 sequences
+
+### 6.3.2 Motif enrichment with AME
+Back on the cluster, I created a new directory for the AME output and got the dSQ commands together.
+
+```bash
+(base) [isg4@farnam2 Motif-analysis]$ mkdir AME
+(base) [isg4@farnam2 Motif-analysis]$ cd AME/
+(base) [isg4@p02r09n20 AME]$ conda create -n meme5.0.2 meme=5.0.2 icu=58.2
+(base) [isg4@p02r09n20 AME]$ conda activate meme5.0.2
+(meme5.0.2) [isg4@p02r09n20 AME]$ for f in ../Gene-sets/Drought-modules/*min8.fasta; do STEM=$(basename "${f}" .min8.fasta); REGION="${STEM##*.}"; echo ame --verbose 1 --oc ./$STEM --scoring avg --method fisher --hit-lo-fraction 0.25 --evalue-report-threshold 10.0 --control ../Gene-sets/Control-sequences/Random-$REGION.fasta $f ../Motif-databases/Merged-reduced.meme >> AME.dsq; done
+(meme5.0.2) [isg4@p02r09n20 AME]$ for f in ../Gene-sets/Well-watered-modules/*min8.fasta; do STEM=$(basename "${f}" .min8.fasta); REGION="${STEM##*.}"; echo ame --verbose 1 --oc ./$STEM --scoring avg --method fisher --hit-lo-fraction 0.25 --evalue-report-threshold 10.0 --control ../Gene-sets/Control-sequences/Random-$REGION.fasta $f ../Motif-databases/Merged-reduced.meme >> AME.dsq; done
+(meme5.0.2) [isg4@p02r09n20 AME]$ for f in ../Gene-sets/Intersection-modules/*.fasta; do STEM=$(basename "${f}" .min8.fasta); REGION="${STEM##*.}"; echo ame --verbose 1 --oc ./$STEM --scoring avg --method fisher --hit-lo-fraction 0.25 --evalue-report-threshold 10.0 --control ../Gene-sets/Control-sequences/Random-$REGION.fasta $f ../Motif-databases/Merged-reduced.meme >> AME.dsq; done
+(meme5.0.2) [isg4@p02r09n20 AME]$ dsq --job-file AME.dsq --mem-per-cpu 8g -t 1:00:00 --mail-type ALL --job-name AME-dSQ
+(meme5.0.2) [isg4@farnam1 AME]$ sbatch dsq-AME-2021-02-09.sh
+```

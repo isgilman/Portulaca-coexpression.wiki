@@ -416,7 +416,7 @@ After identifying different gene modules, we can look back to the genome to see 
 
 ## 6.1 _de novo_ motif identification
 ### 6.1.1 Extracting genomic regions
-In order to identify putative regulatory motifs from the _P. amilis_ genome, I first had to extract the various regions from the genomic scaffolds. In the notebook [`Regulatory-element-extractor.ipynb`]() I used `gffutils` to parse `gff` and `tbl` files of genomic features and extract regions from the genomic scaffolds. These include
+In order to identify putative regulatory motifs from the _P. amilis_ genome, I first had to extract the various regions from the genomic scaffolds. In the notebook [`Regulatory-element-extractor.ipynb`](https://github.com/isgilman/Portulaca-coexpression/blob/master/Notebooks/Regulatory-region-extractor.ipynb) I used `gffutils` to parse `gff` and `tbl` files of genomic features and extract regions from the genomic scaffolds. These include
 
 - 26,969 5'UTRs
 - 208,192 introns
@@ -429,7 +429,60 @@ These files have MEME-recognizable `fasta` headers, for example
 >scaffold_1:2298-2735 ID=FUN_000001-T1.exon4_1;Strand=(-);Source=gffutils_derived
 ```
 
-This header can be parsed by MEM programs so that the resulting `gff` files have positions that are relative to the scaffolds instead of relative to the feature they are derived from.
+This header can be parsed by MEME programs so that the resulting `gff` files have positions that are relative to the scaffolds instead of relative to the feature they are derived from.
+
+### 8.2.2 Extracting relevant sequences
+Now that I've gotten these non-coding regions properly formatted, I need a way of extracting sequences. As [Bailey (2007)](https://doi.org/10.1007/978-1-59745-514-5_17) describes, motif discovery is most successful when you have well chosen inputs. He reccomends:
+> 1. Include as many sequences as possible that contain the motifs.
+> 2. Keep the sequences as short as possible.
+> 3. Remove sequences that are unlikely to contain any motifs.
+
+I won't be altering the lengths of the sequences here, but we can leverage our co-expression results to search for motifs withinn co-expression modules. To do this I wrote a short script that takes a file containing the list of gene models (one per line) and a fasta to extract from. `Gene-model-extractor.py` pulls out any records that match the gene models. I'll begin by getting gene lists for each WGCNA module for both water and drought. 
+
+I've created a list of all of the photosynthetic genes (`phang-genemodels.txt`) and placed it in a new `Motif-analysis` directory on my local machine. Here's an example of how to extract all of the 5'UTRs for the photosynthetic gene models.
+
+```bash
+## LOCAL MACHINE
+(phylo) ➜  Drought_Experiment_3 git:(master) ✗ $ mkdir -p Motif-analysis
+(phylo) ➜  Drought_Experiment_3 git:(master) ✗ $ python ./Scripts/Gene-model-extractor.py --models ./Motif-analysis/phang-genemodels.txt --fasta ~/Dropbox/GitHub_repos/finalproject/scratch/Pamilis_funannotate/TRAIN/Portulaca-amilis.v0-FA1.6.0/update_results/Portulaca_amilis.five_prime_UTR.FIMO.fasta --output ./Motif-analysis/Gene-sets/P-amilis.phangs.5UTR.FIMO.fasta
+
+   _____ __  __ ______
+  / ____|  \/  |  ____|
+ | |  __| \  / | |__
+ | | |_ | |\/| |  __|
+ | |__| | |  | | |____
+  \_____|_|  |_|______|
+
+Gene Model Extractor
+
+Created output directory /Users/iangilman/Dropbox/Drought-experiments/Drought_Experiment_3/Motif-analysis/Gene-sets
+Model labels path: Motif-analysis/phang-genemodels.txt
+Master fasta path: /Users/iangilman/Dropbox/GitHub_repos/finalproject/scratch/Pamilis_funannotate/TRAIN/Portulaca-amilis.v0-FA1.6.0/update_results/Portulaca_amilis.five_prime_UTR.FIMO.fasta
+Output path: Motif-analysis/Gene-sets/P-amilis.phangs.5UTR.FIMO.fasta
+Portulaca_amilis.five_prime_UTR.FIMO.fasta contains 26969 records
+100%|███████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████| 453/453 [00:04<00:00, 97.91it/s]
+[04 Jan 2021 15:02:45] Time elapsed: 0:00:05.025076
+```
+
+Now that the script is up and running, I'll extract each well-watered and drought set of genes. I first used a little CLI iPython to generate these lists and deposited them in `Motif-analysis/Gene-sets`, and then ran bash (I actually run zsh on my own computer) loops to extract the relvant features. For example,
+
+```zsh
+(phylo) ➜  Gene-sets git:(master) ✗ $ for f in Drought-modules/*.txt;
+do;
+NAME=$f:t:r;
+echo ./Drought-modules/${NAME}.fasta;
+python ../../Scripts/Gene-model-extractor.py --models $f --fasta ~/Dropbox/GitHub_repos/finalproject/scratch/Pamilis_funannotate/TRAIN/Portulaca-amilis.v0-FA1.6.0/update_results/Portulaca_amilis.five_prime_UTR.FIMO.fasta --output ./Drought-modules/${NAME}.5UTR.fasta;
+done
+```
+
+I repeated this with 3'UTR, 2kb upstream promoter, and intronic regions and then sent the results to the cluster.
+
+```bash
+(phylo) ➜  Motif-analysis git:(master) ✗ $ rsync -av Gene-sets isg4@farnam.hpc.yale.edu:/home/isg4/scratch60/drought-diff-exp/Motif-analysis
+```
+
+I forgot I had to do this for the intersection _ppc-1E1a'_ and _ppc-1E1c_ drought and well watered modules. I pulled those lists from the `Network-plotting` notebook and then extracted the respective regions.
+
 
 ## 6.1 Motif databases
 The plant specific JASPAR CORE database can be downloaded in MEME format [here](http://jaspar.genereg.net/downloads/). 

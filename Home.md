@@ -330,7 +330,7 @@ so = sleuth_lrt(obj = so, null_model = 'reduced', alt_model = 'full')
 
 This likelihood ratio test identifies those genes who patterns of expression are better explained when accounting for the treatment (well-watered vs. drought-stressed). 
 
-# 4 Orthology assignment
+# 4. Orthology assignment
 Given the massive number of genes in the transcriptomes, I primarily used OrthoFinder to assign orthology. In places where orthology remained unclear, I followed up with reciprocal BLASTs to high quality references like _A. thaliana_ and _Z. mays_ on [Ensemble Plants](https://plants.ensembl.org/index.html) and made some gene trees with sequences from [Ferrari et al. (2020)](https://pubmed.ncbi.nlm.nih.gov/32859905/). 
 
 ## 4.1 Downloading the data
@@ -382,7 +382,7 @@ Finally I made a directory of all of the primary proteins in unzipped format.
 (base) [isg4@c21n06 Reference-proteins]$ cp ~/scratch60/drought-diff-exp/de-novo-assembly/P-oleracea-F-no-filter/TransDecoder/Trinity.cluster98.fasta.transdecoder_dir/longest_orfs.pep ./Primary-proteins/
 ```
 
-### 6.2.2 Running OrthoFinder
+## 6.2 Running OrthoFinder
 ```bash
 (base) [isg4@c21n06 InDepth-Annotation-Pipeline]$ conda activate phylo
 (phylo) [isg4@c21n06 InDepth-Annotation-Pipeline]$ mkdir OrthoFinder

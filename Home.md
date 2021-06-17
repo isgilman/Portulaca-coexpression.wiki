@@ -431,20 +431,20 @@ These files have MEME-recognizable `fasta` headers, for example
 
 This header can be parsed by MEME programs so that the resulting `gff` files have positions that are relative to the scaffolds instead of relative to the feature they are derived from.
 
-### 8.2.2 Extracting relevant sequences
-Now that I've gotten these non-coding regions properly formatted, I need a way of extracting sequences. As [Bailey (2007)](https://doi.org/10.1007/978-1-59745-514-5_17) describes, motif discovery is most successful when you have well chosen inputs. He reccomends:
+### 8.1.2 Extracting module sequence regions
+Now that I've gotten these non-coding regions properly formatted, I need a way of extracting sequences for each module. As [Bailey (2007)](https://doi.org/10.1007/978-1-59745-514-5_17) describes, motif discovery is most successful when you have well chosen inputs. He reccomends:
 > 1. Include as many sequences as possible that contain the motifs.
 > 2. Keep the sequences as short as possible.
 > 3. Remove sequences that are unlikely to contain any motifs.
 
-I won't be altering the lengths of the sequences here, but we can leverage our co-expression results to search for motifs withinn co-expression modules. To do this I wrote a short script that takes a file containing the list of gene models (one per line) and a fasta to extract from. `Gene-model-extractor.py` pulls out any records that match the gene models. I'll begin by getting gene lists for each WGCNA module for both water and drought. 
+I won't be altering the lengths of the sequences here, but we can leverage our co-expression results to search for motifs withinn co-expression modules. To do this I wrote a short script that takes a file containing a list of gene models (one per line) and a `fasta` to extract from. [`Gene-model-extractor.py`](https://github.com/isgilman/Portulaca-coexpression/blob/master/Scripts/Gene-model-extractor.py) pulls out the records that match the gene model. I'll begin by getting gene lists for each WGCNA module for both water and drought. 
 
-I've created a list of all of the photosynthetic genes (`phang-genemodels.txt`) and placed it in a new `Motif-analysis` directory on my local machine. Here's an example of how to extract all of the 5'UTRs for the photosynthetic gene models.
+I created a list of all of the photosynthetic genes (`phang-genemodels.txt`) and placed it in a new `Motif-analysis` directory on my local machine. Here's an example of how to extract all of the 5'UTRs for the photosynthetic gene models.
 
 ```bash
 ## LOCAL MACHINE
 (phylo) ➜  Drought_Experiment_3 git:(master) ✗ $ mkdir -p Motif-analysis
-(phylo) ➜  Drought_Experiment_3 git:(master) ✗ $ python ./Scripts/Gene-model-extractor.py --models ./Motif-analysis/phang-genemodels.txt --fasta ~/Dropbox/GitHub_repos/finalproject/scratch/Pamilis_funannotate/TRAIN/Portulaca-amilis.v0-FA1.6.0/update_results/Portulaca_amilis.five_prime_UTR.FIMO.fasta --output ./Motif-analysis/Gene-sets/P-amilis.phangs.5UTR.FIMO.fasta
+(phylo) ➜  Drought_Experiment_3 git:(master) ✗ $ python ./Scripts/Gene-model-extractor.py --models ./Motif-analysis/phang-genemodels.txt --fasta Portulaca_amilis.five_prime_UTR.MEME.fasta --output ./Motif-analysis/Gene-sets/P-amilis.phangs.5UTR.MEME.fasta
 
    _____ __  __ ______
   / ____|  \/  |  ____|
@@ -455,38 +455,101 @@ I've created a list of all of the photosynthetic genes (`phang-genemodels.txt`) 
 
 Gene Model Extractor
 
-Created output directory /Users/iangilman/Dropbox/Drought-experiments/Drought_Experiment_3/Motif-analysis/Gene-sets
+Created output directory: Drought-experiments/Drought_Experiment_3/Motif-analysis/Gene-sets
 Model labels path: Motif-analysis/phang-genemodels.txt
-Master fasta path: /Users/iangilman/Dropbox/GitHub_repos/finalproject/scratch/Pamilis_funannotate/TRAIN/Portulaca-amilis.v0-FA1.6.0/update_results/Portulaca_amilis.five_prime_UTR.FIMO.fasta
-Output path: Motif-analysis/Gene-sets/P-amilis.phangs.5UTR.FIMO.fasta
-Portulaca_amilis.five_prime_UTR.FIMO.fasta contains 26969 records
+Master fasta path: Portulaca_amilis.five_prime_UTR.MEME.fasta
+Output path: Motif-analysis/Gene-sets/P-amilis.phangs.5UTR.MEME.fasta
+Portulaca_amilis.five_prime_UTR.MEME.fasta contains 26969 records
 100%|███████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████| 453/453 [00:04<00:00, 97.91it/s]
 [04 Jan 2021 15:02:45] Time elapsed: 0:00:05.025076
 ```
 
-Now that the script is up and running, I'll extract each well-watered and drought set of genes. I first used a little CLI iPython to generate these lists and deposited them in `Motif-analysis/Gene-sets`, and then ran bash (I actually run zsh on my own computer) loops to extract the relvant features. For example,
+I used this script to extract each well-watered and drought set of genes in `Motif-analysis/Gene-sets`, and then ran bash (I actually run zsh on my own computer, so there may be small syntax changes) loops to extract the relevant features. For example,
 
 ```zsh
 (phylo) ➜  Gene-sets git:(master) ✗ $ for f in Drought-modules/*.txt;
 do;
 NAME=$f:t:r;
 echo ./Drought-modules/${NAME}.fasta;
-python ../../Scripts/Gene-model-extractor.py --models $f --fasta ~/Dropbox/GitHub_repos/finalproject/scratch/Pamilis_funannotate/TRAIN/Portulaca-amilis.v0-FA1.6.0/update_results/Portulaca_amilis.five_prime_UTR.FIMO.fasta --output ./Drought-modules/${NAME}.5UTR.fasta;
+python ../../Scripts/Gene-model-extractor.py --models $f --fasta Portulaca_amilis.five_prime_UTR.MEME.fasta --output ./Drought-modules/${NAME}.5UTR.fasta;
 done
 ```
 
-I repeated this with 3'UTR, 2kb upstream promoter, and intronic regions and then sent the results to the cluster.
+I repeated this with 3'UTR, 2kb upstream promoter, intronic regions, and the preserved _PPC-1E1c_ and C4 modules.
 
 ```bash
 (phylo) ➜  Motif-analysis git:(master) ✗ $ rsync -av Gene-sets isg4@farnam.hpc.yale.edu:/home/isg4/scratch60/drought-diff-exp/Motif-analysis
 ```
 
-I forgot I had to do this for the intersection _ppc-1E1a'_ and _ppc-1E1c_ drought and well watered modules. I pulled those lists from the `Network-plotting` notebook and then extracted the respective regions.
+### 6.1.3 Motif identification with MEME
+Now it's time to run MEME to detect motifs in the module gene sets. Before running MEME, I removed sequences less than 8bp long. I did this with a short python script called [`size-selector.py`](https://github.com/isgilman/Portulaca-coexpression/blob/master/Scripts/size-selector.py). 
 
+```bash
+(phylo) [isg4@p02r09n20 drought-diff-exp]$ cd Motif-analysis/Gene-sets
+(phylo) [isg4@p02r09n20 Gene-sets]$ for d in Drought-modules/*.fasta; do python ../../Scripts/size-selector.py --in $d --minlen 8; done
+(phylo) [isg4@p02r09n20 Gene-sets]$ mv Drought*.fasta Drought-modules/
+(phylo) [isg4@p02r09n20 Gene-sets]$ for w in Well-watered-modules/*.fasta; do python ../../Scripts/size-selector.py --in $w --minlen 8; done
+(phylo) [isg4@p02r09n20 Gene-sets]$ mv Well-watered-*.fasta Well-watered-modules/
+```
 
-## 6.1 Motif databases
-The plant specific JASPAR CORE database can be downloaded in MEME format [here](http://jaspar.genereg.net/downloads/). 
+This resulted in ~250 individual files to search for motifs. I took advantage of the [dead simple queue (dSQ)](https://docs.ycrc.yale.edu/clusters-at-yale/job-scheduling/dsq/) tool to create all of the batch jobs needed. Here is an example MEME command that will terminate after a maximum of 100 motifs found (this is excessive, but I just want it to keep looking), or if the e-value > 0.05. I also set the minimum motif size to 6.
 
-## 6.2 Genomic region extraction
-I first wrote a Python script that takes a set of genomic scaffolds and an associated `gff` file and extracts the possible regulatory regions. I considered a 2000bp upstream region (putative promoter), intronic regions, 5' UTRs, and 3'UTRs. After generating these sequence files I used the [MEME suite](http://meme-suite.org/index.html) to detect enriched elements of interest.
+```bash
+(phylo) [isg4@p02r09n20 MEME]$ meme ../Gene-sets/P-amilis.phangs.3UTR.MEM.min8.fasta -oc 3UTR/ -dna -nmotifs 100 -evt 0.05 -minw 6 -maxsize 100000000
+```
+
+Then I generated and ran the dSQ commands:
+
+```bash
+(phylo) [isg4@p02r09n20 MEME]$ for f in ../Gene-sets/*/*.min8.fasta; do STEM=$(basename $f .min8.fasta); echo meme $f -oc $STEM -dna -nmotifs 100 -evt 0.05 -minw 6 -maxsize 1000000 >> MEME.dsq; done
+(phylo) [isg4@p02r09n20 MEME]$ dSQ --job-file MEME.dsq --mem-per-cpu 16g -t 24:00:00 --mail-type ALL --job-name MEME
+(phylo) [isg4@p02r09n20 MEME]$ sbatch dsq-MEME-2021-01-08.sh
+```
+
+This ended up finding a total of 2134 motifs across all modules and gene model regions.
+
+## 6.2 Merging motif databases
+After identifying _de novo_ motifs in the _P. amilis_ genome, the next steps was to download existing motif databases and remove redundant motifs between them the _de novo_ motifs. The plant specific JASPAR CORE database can be downloaded in MEME format [here](http://jaspar.genereg.net/downloads/). 
+
+After trying multiple merge strategies, I ended up settling on one that runs iterative [Tomtom](https://meme-suite.org/meme/doc/tomtom.html) runs against an ever growing database of motifs instead of an all-by-all approach. I intended on packaging this up as part of a set of motif-related utility scripts, but that never materialized, so I'll just explain the relevant code chunk below. I first took the JASPAR motifs as the target database and the _de novo_ 3'UTR motifs as the query for a Tomtom run and removed any query motifs that had a significant hit. The ones without hits were added to the existing set of targets, and the process was repeated with the next set of motifs (5'UTRs, introns, and promoter regions).
+
+```python
+for i,query in enumerate([three, five, intron, two]):
+    if i>0: 
+        master = tmp
+    # Get query stem for naming
+    stem = query.stem
+    # Tomtom command
+    cmd = ["tomtom", "-evalue", "-thresh", str(evalue), "-oc", Path(output / stem).absolute().as_posix(), 
+           query.absolute().as_posix(), master.absolute().as_posix()]
+    # Wrap to activate conda and call
+    with_env = ' && '.join(["source activate phylo", ' '.join(cmd), "source deactivate"])
+    subprocess.call(with_env, shell=True)
+    
+    # Get query motifs
+    motifs = parse_query(query)
+    print("{} contained {} motifs".format(query.as_posix(), len(motifs)))
+    # Get Tomtom results
+    tomtom = pd.read_csv(Path(output / stem / "tomtom.txt"), sep='\t')
+    # Parse redundant queries
+    redundant = tomtom['#Query ID'].unique()
+    print("\t{} motifs had Tomtom hits less than e-value threshold ({})".format(len(redundant), evalue))
+    
+    if len(redundant) != len(motifs):
+        # Remove redundant motifs
+        remaining = motifs.copy()
+        for m in motifs.keys():
+            if motifs[m]['name'] in redundant:
+                remaining.pop(m)
+        # Merge remaining motifs with master
+        merged = merge_motifs(motifs=[master, remaining])
+        print("\t{} motifs were added".format(len(remaining)))
+    else:
+        print("No motifs were added")
+    write_meme(motifs=merged, output=tmp, number=False)
+
+tmp.rename(output / "Merged-reduced.meme")
+print("Final merged file contains {} motifs".format(len(merged)))
+```
+
 

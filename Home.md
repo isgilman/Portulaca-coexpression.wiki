@@ -330,5 +330,83 @@ so = sleuth_lrt(obj = so, null_model = 'reduced', alt_model = 'full')
 
 This likelihood ratio test identifies those genes who patterns of expression are better explained when accounting for the treatment (well-watered vs. drought-stressed). 
 
-# 4. Gene co-expression network analysis
+# 4 Orthology assignment
+Given the massive number of genes in the transcriptomes, I primarily used OrthoFinder to assign orthology. In places where orthology remained unclear, I followed up with reciprocal BLASTs to high quality references like _A. thaliana_ and _Z. mays_ on [Ensemble Plants](https://plants.ensembl.org/index.html) and made some gene trees with sequences from [Ferrari et al. (2020)](https://pubmed.ncbi.nlm.nih.gov/32859905/). 
+
+## 4.1 Downloading the data
+I downloaded peptide sequences from a representative set of high quality and of-interest angiosperm genomes for use in OrthoFinder. Most came from Phytozome. Here's a list of species:
+
+1. _Ananas comosus_
+2. _Amaranthus hypochondriacus_
+3. _Arabidopsis thaliana_
+4. _Brachypodium distachyon_
+5. _Helianthus annuus_
+6. _Kalanchoe fedtschenkoi_
+7. _Phalaenopsis equestris_
+7. _Portulaca amilis_ (genome proteins)
+8. _Portulaca oleracea_ (TransDecoder longests ORFs)
+9. _Sedum album_
+10. _Sorghum bicolor_
+11. _Vitis vinifera_
+12. _Zea mays_
+
+```bash
+(base) [isg4@farnam2 ~]$ cd scratch60/drought-diff-exp/InDepth-Annotation-Pipeline/
+(base) [isg4@farnam2 InDepth-Annotation-Pipeline]$ mkdir Reference-proteins
+(base) [isg4@farnam2 InDepth-Annotation-Pipeline]$ cd Reference-proteins/
+(base) [isg4@c21n06 Reference-proteins]$ curl --cookie jgi_session=/api/sessions/d78dcfb9e60decd737a156a70eb4a378 --output download.20200824.093934.zip -d '{"ids":["591103567ded5e1e49ffd1eb","591103567ded5e1e49ffd1ea","56901a500d878508e3d1fb68","56981cdc0d87851ee9727d1e","564bd7330d878531d71e63b1","564bd7330d878531d71e63ac","569335620d87851ee9726ac8","569335620d87851ee9726ac7","56aef01f0d878559e2870404","5854743e7ded5e78cff8c477","5a3972dc7ded5e35e94f8a0b","5a3972dc7ded5e35e94f8a0c","5e18c789e08d44553ef72280","5e18c789e08d44553ef72286","5e18c782e08d44553ef72207","5e18c782e08d44553ef72212","57bcd2927ded5e0c8712b081","57bcd2947ded5e0c8712b086","5f4058499a211ae42a1a2c48","5f4058499a211ae42a1a2c4a","5bfc629946d1e61e989e5708","5bfc629a46d1e61e989e570a","59cd36857ded5e2f18695ad4","59cd36847ded5e2f18695ad3","582caaed7ded5e2d305b2ad4","582caaec7ded5e2d305b2ad2","582caaf17ded5e2d305b2ae0","582caaf27ded5e2d305b2ae2","5693356b0d87851ee9726afe","5693356b0d87851ee9726af6","5d94dc9ec0d65a87debccfcb","5d94dc9ec0d65a87debccfcc","54ad8ddc0d8785565d4707c5","54ad8ddc0d8785565d4707c2","585473df7ded5e78cff8c43c","585473de7ded5e78cff8c43a","592f5bc37ded5e4e5bbb8e95","592f5bc37ded5e4e5bbb8e97","5cf9223dee2d26b76f024762","5cf9223fee2d26b76f024767","5bfddb7146d1e61e989e789b","5bfddb7046d1e61e989e7899","5c83121646d1e64ae3ba2bec","5c83121546d1e64ae3ba2be8"]}' -H "Content-Type: application/json" https://files.jgi.doe.gov/filedownload/
+(base) [isg4@c21n06 Reference-proteins]$ unzip download.20200824.093934.zip
+(base) [isg4@c21n06 Reference-proteins]$ mkdir -p Phalaenopsis_equestris/latest_assembly_versions/GCF_001263595.1_ASM126359v1/
+(base) [isg4@c21n06 Reference-proteins]$ curl -0 https://ftp.ncbi.nlm.nih.gov/genomes/refseq/plant/Phalaenopsis_equestris/latest_assembly_versions/GCF_001263595.1_ASM126359v1/GCF_001263595.1_ASM126359v1_protein.faa.gz --output Phalaenopsis_equestris/latest_assembly_versions/GCF_001263595.1_ASM126359v1/GCF_001263595.1_ASM126359v1_protein.faa.gz
+```
+
+And I downloaded the [_Sedum album_] proteins (`54539-CDS-prot.fasta`) from [CoGe](https://genomevolution.org/CoGe/GenomeInfo.pl?gid=54539&ticket=ST-2159-CiqGXPsMqbwmOhdUdWQy-auth.iplantc.org).
+
+```bash
+## YALE FARNAM
+(base) [isg4@c21n06 Reference-proteins]$ mkdir Sedum_album
+
+## LOCAL MACHINE
+(base) ➜  ~ $ rsync -av ~/Downloads/54539-CDS-prot.fasta isg4@farnam.hpc.yale.edu:/home/isg4/scratch60/drought-diff-exp/InDepth-Annotation-Pipeline/Reference-proteins/Sedum_album
+```
+
+Finally I made a directory of all of the primary proteins in unzipped format.
+
+```bash
+(base) [isg4@c21n06 Reference-proteins]$ mkdir Primary-proteins
+(base) [isg4@c21n06 Reference-proteins]$ find . -name '*.gz' -exec gunzip {} \;
+(base) [isg4@c21n06 Reference-proteins]$ mv */*/*/*/*.fa Primary-proteins/
+(base) [isg4@c21n06 Reference-proteins]$ mv Phalaenopsis_equestris/latest_assembly_versions/GCF_001263595.1_ASM126359v1/GCF_001263595.1_ASM126359v1_protein.faa Primary-proteins/
+(base) [isg4@c21n06 Reference-proteins]$ mv Sedum_album/54539-CDS-prot.fasta Primary-proteins/
+(base) [isg4@c21n06 Reference-proteins]$ cp ~/scratch60/Pamilis_funannotate/TRAIN/Portulaca-amilis.v0-FA1.6.0/annotate_misc/genome.proteins.fasta ./Primary-proteins/
+(base) [isg4@c21n06 Reference-proteins]$ cp ~/scratch60/drought-diff-exp/de-novo-assembly/P-oleracea-F-no-filter/TransDecoder/Trinity.cluster98.fasta.transdecoder_dir/longest_orfs.pep ./Primary-proteins/
+```
+
+### 6.2.2 Running OrthoFinder
+```bash
+(base) [isg4@c21n06 InDepth-Annotation-Pipeline]$ conda activate phylo
+(phylo) [isg4@c21n06 InDepth-Annotation-Pipeline]$ mkdir OrthoFinder
+(phylo) [isg4@c21n06 InDepth-Annotation-Pipeline]$ cd OrthoFinder
+(phylo) [isg4@c21n06 OrthoFinder]$ module load OrthoFinder
+```
+
+Then I ran the following batch file:
+
+```bash
+#!/bin/bash
+#SBATCH --job-name=orthofinder
+#SBATCH --time=5-00:00:00
+#SBATCH -c 20
+#SBATCH -p pi_edwards
+#SBATCH --mem=48G
+#SBATCH --mail-type=ALL
+#SBATCH --mail-user=ian.gilman@yale.edu
+#SBATCH --output=orthofinder-%A.out
+#SBATCH --error=orthofinder-%A.err
+#SBATCH --ntasks-per-node=1
+
+orthofinder.py -f ../Reference-proteins/Primary-proteins/ -t 20
+```
+
+# 5. Gene co-expression network analysis
 As above, the bulk of this work is in [R and Python notebooks](https://github.com/isgilman/Portulaca-coexpression/blob/master/Notebooks). Specifically, [WGCNA-P-amilis.ipynb](https://github.com/isgilman/Portulaca-coexpression/blob/master/Notebooks/WGCNA-P-amilis.ipynb) and [WGCNA-P-oleracea.ipynb](https://github.com/isgilman/Portulaca-coexpression/blob/master/Notebooks/WGCNA-P-oleracea.ipynb) contain the WGCNA analyses that filter genes and libraries, optimize network parameters, and build networks. [PA-Network-plotting.ipynb](https://github.com/isgilman/Portulaca-coexpression/blob/master/Notebooks/PA-Network-plotting.ipynb) and [PO-network-plotting.ipynb](https://github.com/isgilman/Portulaca-coexpression/blob/master/Notebooks/PO-network-plotting.ipynb) contain the subsequent analyses on the subsetted photosynthetic gene networks.

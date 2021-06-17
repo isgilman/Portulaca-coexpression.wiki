@@ -7,3 +7,5 @@
 [2. Transcriptome assembly](https://github.com/isgilman/Portulaca-coexpression/wiki#2-transcriptome-assembly)
 
 [3. Transcript abundance](https://github.com/isgilman/Portulaca-coexpression/wiki#3-transcript-abundance)
+
+[4. Orthology assignment](https://github.com/isgilman/Portulaca-coexpression/wiki#4-orthology-assignment)

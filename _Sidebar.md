@@ -9,3 +9,5 @@
 [3. Transcript abundance](https://github.com/isgilman/Portulaca-coexpression/wiki#3-transcript-abundance)
 
 [4. Orthology assignment](https://github.com/isgilman/Portulaca-coexpression/wiki#4-orthology-assignment)
+
+[5. Gene co-expression network analysis](https://github.com/isgilman/Portulaca-coexpression/wiki#5-gene-co-expression-network-analysis)

@@ -410,3 +410,30 @@ orthofinder.py -f ../Reference-proteins/Primary-proteins/ -t 20
 
 # 5. Gene co-expression network analysis
 The bulk of this work is in [R and Python notebooks](https://github.com/isgilman/Portulaca-coexpression/blob/master/Notebooks). Specifically, [WGCNA-P-amilis.ipynb](https://github.com/isgilman/Portulaca-coexpression/blob/master/Notebooks/WGCNA-P-amilis.ipynb) and [WGCNA-P-oleracea.ipynb](https://github.com/isgilman/Portulaca-coexpression/blob/master/Notebooks/WGCNA-P-oleracea.ipynb) contain the WGCNA analyses that filter genes and libraries, optimize network parameters, and build networks. [PA-Network-plotting.ipynb](https://github.com/isgilman/Portulaca-coexpression/blob/master/Notebooks/PA-Network-plotting.ipynb) and [PO-network-plotting.ipynb](https://github.com/isgilman/Portulaca-coexpression/blob/master/Notebooks/PO-network-plotting.ipynb) contain the subsequent analyses on the subsetted photosynthetic gene networks.
+
+# 6. Regulatory motif analysis
+After identifying different gene modules, we can look back to the genome to see if there are any _cis_-regulatory elements that may be related to the expression profile recovered. The [MEME suite](http://meme-suite.org/index.html) has many, somewhat overlapping tools, which can make it difficult to pick a particular analysis. Our goal is to find if there are shared regulatory elements that may be linked to C4 or CAM expression patterns. In order to test this I first created a _de novo_ set of _Portulaca_ motifs and downloaded an existing curated database of plant motifs. The curated motifs come from [JASPAR](http://jaspar2018.genereg.net) ([Khan _et al._ 2018](https://academic.oup.com/nar/article/46/D1/D260/4621338)). Then I removed redundant motifs between the _de novo_ and JASPAR database, and tested for motif enrichment in multiple modules of genes from WGCNA.
+
+## 6.1 _de novo_ motif identification
+### 6.1.1 Extracting genomic regions
+In order to identify putative regulatory motifs from the _P. amilis_ genome, I first had to extract the various regions from the genomic scaffolds. In the notebook [`Regulatory-element-extractor.ipynb`]() I used `gffutils` to parse `gff` and `tbl` files of genomic features and extract regions from the genomic scaffolds. These include
+
+- 26,969 5'UTRs
+- 208,192 introns
+- 25,336 3'UTRs
+- 57,188 2kb upstream windows
+
+These files have MEME-recognizable `fasta` headers, for example
+
+```bash
+>scaffold_1:2298-2735 ID=FUN_000001-T1.exon4_1;Strand=(-);Source=gffutils_derived
+```
+
+This header can be parsed by MEM programs so that the resulting `gff` files have positions that are relative to the scaffolds instead of relative to the feature they are derived from.
+
+## 6.1 Motif databases
+The plant specific JASPAR CORE database can be downloaded in MEME format [here](http://jaspar.genereg.net/downloads/). 
+
+## 6.2 Genomic region extraction
+I first wrote a Python script that takes a set of genomic scaffolds and an associated `gff` file and extracts the possible regulatory regions. I considered a 2000bp upstream region (putative promoter), intronic regions, 5' UTRs, and 3'UTRs. After generating these sequence files I used the [MEME suite](http://meme-suite.org/index.html) to detect enriched elements of interest.
+
